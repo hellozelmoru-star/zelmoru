@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zelmoru | Estimate desk</title>
+<style>
+:root{color-scheme:light;--ink:#152d2b;--muted:#536b67;--accent:#16766c;--line:#dce6e2}*{box-sizing:border-box}body{margin:0;background:#f4f7f5;color:var(--ink);font:16px/1.5 system-ui,sans-serif}header,main{max-width:960px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center}h1{font-size:1.3rem;margin:0}h2{margin:0 0 16px;font-size:1.2rem}small,.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}section{background:white;border:1px solid var(--line);border-radius:16px;padding:24px}label{display:block;font-weight:600;margin-top:12px}input,select,button{font:inherit}input,select{display:block;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-top:4px;background:white;color:var(--ink)}button{padding:10px 14px;border:0;border-radius:8px;background:var(--accent);color:white;cursor:pointer;margin-top:12px}button.secondary{background:#e5efeb;color:var(--ink)}output{display:block;font-size:2.4rem;font-weight:700;margin:16px 0;color:var(--accent)}ul{list-style:none;padding:0}li{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}li button{margin-left:8px}.wide{grid-column:1/-1}@media(max-width:650px){.grid{grid-template-columns:1fr}header,main{padding:16px}}
+</style>
+</head>
+<body>
+<header><h1>Zelmoru</h1><small>Estimate desk · local prototype</small></header>
+<main class="grid">
+<section><h2>Estimate calculator</h2><form id="estimate">
+<label>Service<select id="service"><option value="40">Standard cleaning</option><option value="65">Deep cleaning</option><option value="35">Window cleaning</option><option value="50">Other service</option></select></label>
+<label>Estimated hours<input id="hours" type="number" min="0.5" max="100" step="0.5" value="2" required></label>
+<label>Additional fixed fee (USD)<input id="extra" type="number" min="0" max="100000" step="0.01" value="0" required></label>
+<output id="total" aria-live="polite">$80.00</output><small>Illustrative rates, not a binding quote.</small>
+</form></section>
+<section><h2>Save estimate</h2><form id="lead-form"><label>Lead name or reference<input id="lead-name" maxlength="100" required placeholder="Example: Request 001"></label><label>Status<select id="status"><option>New</option><option>Contacted</option><option>Accepted</option><option>Closed</option></select></label><button type="submit">Save lead</button><p class="muted">Stored only in this browser. Avoid entering sensitive customer information.</p><p id="message" role="status"></p></form></section>
+<section class="wide"><h2>Saved leads</h2><p class="muted">Your local estimates. No account or server required.</p><ul id="leads"></ul></section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n);
+const key='zelmoru-leads-v1';
+let leads=[];
+try{const previous=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(previous))leads=previous.filter(x=>x&&typeof x.name==='string'&&Number.isFinite(x.total));}catch{ /* Start empty if storage is unavailable. */ }
+function estimate(){return Math.round((Number($('service').value)*Number($('hours').value)+Number($('extra').value))*100)/100;}
+function refreshEstimate(){$('total').textContent=money(estimate());}
+function persist(next){try{localStorage.setItem(key,JSON.stringify(next));leads=next;return true;}catch{$('message').textContent='Could not save: browser storage is unavailable.';return false;}}
+function render(){const list=$('leads');list.replaceChildren();if(!leads.length){const item=document.createElement('li');item.textContent='No leads yet.';list.append(item);return;}leads.forEach((lead,index)=>{const item=document.createElement('li');const summary=document.createElement('strong');summary.textContent=lead.name+' — '+money(lead.total);const detail=document.createElement('div');detail.textContent=lead.service+' · '+lead.status;detail.className='muted';const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Remove';remove.addEventListener('click',()=>{if(persist(leads.filter((_,i)=>i!==index)))render();});item.append(summary,detail,remove);list.append(item);});}
+$('estimate').addEventListener('input',refreshEstimate);
+$('estimate').addEventListener('submit',e=>e.preventDefault());
+$('lead-form').addEventListener('submit',e=>{e.preventDefault();if(!$('estimate').reportValidity())return;const name=$('lead-name').value.trim();if(!name){$('message').textContent='Enter a lead name or reference.';return;}const total=estimate();if(!Number.isFinite(total)||total<0)return;const service=$('service').selectedOptions[0].textContent;if(persist([...leads,{name,total,service,status:$('status').value}])){$('lead-name').value='';$('message').textContent='Lead saved.';render();}});
+refreshEstimate();render();
+</script>
+</body>
+</html>
